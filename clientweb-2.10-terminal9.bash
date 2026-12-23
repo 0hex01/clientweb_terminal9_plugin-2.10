@@ -566,25 +566,28 @@ fi
     done
 }
 
-# Only inside the CLIentWeb pane: a bare web address navigates the
-# browser tab through the pane socket. Other panes keep bash's default
-# 'command not found' behaviour, and anything that does not look like an
-# address still reports it.
-if [[ -n ${CLIENTWEB_SOCKET:-} ]]; then
-    command_not_found_handle() {
-        local input=$1
-        if [[ $# -eq 1 && ( $input =~ ^[a-zA-Z][a-zA-Z0-9+.-]*:// ||
-              $input =~ ^localhost[:/] || $input == localhost ||
-              $input =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}[:/]? ||
-              $input =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}[:/]? ) ]]; then
+# Any pane: a bare web address goes to the browser. Inside the CLIentWeb
+# pane it navigates the current tab over the pane socket; elsewhere it
+# opens a new CLIentWeb window. Anything that does not look like an
+# address still reports 'command not found'.
+command_not_found_handle() {
+    local input=$1
+    if [[ $# -eq 1 && ( $input =~ ^[a-zA-Z][a-zA-Z0-9+.-]*:// ||
+          $input =~ ^localhost[:/] || $input == localhost ||
+          $input =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}[:/]? ||
+          $input =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}[:/]? ) ]]; then
+        if [[ -n ${CLIENTWEB_SOCKET:-} ]]; then
             local launcher
             launcher=$(_terminal9_clientweb_check_launcher) || return 1
             if "$launcher" --normalize-target "$input" >/dev/null 2>&1; then
                 "$launcher" "$input"
                 return
             fi
+        elif declare -F clientweb >/dev/null; then
+            clientweb "$input"
+            return
         fi
-        printf 'bash: %s: command not found\n' "$1" >&2
-        return 127
-    }
-fi
+    fi
+    printf 'bash: %s: command not found\n' "$1" >&2
+    return 127
+}
