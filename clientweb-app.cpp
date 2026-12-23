@@ -334,6 +334,7 @@ public:
     void SendFocus(bool focused);
     void SendKey(GdkEventKey *event, bool pressed);
     void Resize(int width, int height);
+    void ApplySettledResize();
     gboolean Draw(cairo_t *cr);
     void TerminateRenderer();
     bool RendererUnresponsive() const
@@ -467,6 +468,9 @@ private:
     std::atomic<bool> renderer_unresponsive_{false};
     std::atomic<bool> first_paint_logged_{false};
     std::atomic<bool> first_draw_logged_{false};
+    std::atomic<bool> draw_pending_{false};
+    // Main thread only: debounced WasResized source while the user resizes.
+    guint resize_source_ = 0;
     std::mutex frame_mutex_;
     std::mutex context_menu_event_mutex_;
     GdkEvent *context_menu_trigger_event_ = nullptr;
@@ -1871,16 +1875,48 @@ bool ClientWebCefView::SaveScreenshotPng(const std::string &path)
     return status == CAIRO_STATUS_SUCCESS;
 }
 
+static gboolean cef_apply_resize_dispatch(gpointer data)
+{
+    auto *holder = static_cast<CefRefPtr<ClientWebCefView> *>(data);
+    ClientWebCefView *view = holder ? holder->get() : nullptr;
+    if (view)
+        view->ApplySettledResize();
+    delete holder;
+    return G_SOURCE_REMOVE;
+}
+
 void ClientWebCefView::Resize(int width, int height)
 {
-    width_.store(std::max(1, width));
-    height_.store(std::max(1, height));
+    width = std::max(1, width);
+    height = std::max(1, height);
+    if (width == width_.load() && height == height_.load())
+        return;
+    width_.store(width);
+    height_.store(height);
+    if (!browser)
+        return;
+    browser->GetHost()->NotifyMoveOrResizeStarted();
+    // Resizing emits a size-allocate per step; relayouting the page for
+    // each intermediate size drowns the main loop. Draw() keeps scaling
+    // the latest frame meanwhile, so apply the real relayout only once
+    // the size settles.
+    if (resize_source_)
+        g_source_remove(resize_source_);
+    resize_source_ = g_timeout_add_full(
+        G_PRIORITY_DEFAULT, 120, cef_apply_resize_dispatch,
+        new CefRefPtr<ClientWebCefView>(this), nullptr);
+}
+
+void ClientWebCefView::ApplySettledResize()
+{
+    resize_source_ = 0;
     if (browser)
         browser->GetHost()->WasResized();
 }
 
 gboolean ClientWebCefView::Draw(cairo_t *cr)
 {
+    draw_pending_.store(false);
     std::lock_guard<std::mutex> lock(frame_mutex_);
     if (frame_.empty() || frame_width_ <= 0 || frame_height_ <= 0)
         return FALSE;
@@ -2218,7 +2254,10 @@ void ClientWebCefView::OnPaint(CefRefPtr<CefBrowser>, PaintElementType type,
         frame_width_ = width;
         frame_height_ = height;
     }
-    cef_view_queue_draw(this);
+    // OnPaint can outpace the GTK frame clock; queue one draw at a time —
+    // the pending draw always paints the newest frame buffer.
+    if (!draw_pending_.exchange(true))
+        cef_view_queue_draw(this);
 }
 
 void ClientWebCefView::SendMouseMove(GdkEventMotion *event)
