@@ -565,3 +565,26 @@ fi
         declare -F "$fn" >/dev/null 2>&1 && "$fn"
     done
 }
+
+# Only inside the CLIentWeb pane: a bare web address navigates the
+# browser tab through the pane socket. Other panes keep bash's default
+# 'command not found' behaviour, and anything that does not look like an
+# address still reports it.
+if [[ -n ${CLIENTWEB_SOCKET:-} ]]; then
+    command_not_found_handle() {
+        local input=$1
+        if [[ $# -eq 1 && ( $input =~ ^[a-zA-Z][a-zA-Z0-9+.-]*:// ||
+              $input =~ ^localhost[:/] || $input == localhost ||
+              $input =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}[:/]? ||
+              $input =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}[:/]? ) ]]; then
+            local launcher
+            launcher=$(_terminal9_clientweb_check_launcher) || return 1
+            if "$launcher" --normalize-target "$input" >/dev/null 2>&1; then
+                "$launcher" "$input"
+                return
+            fi
+        fi
+        printf 'bash: %s: command not found\n' "$1" >&2
+        return 127
+    }
+fi
