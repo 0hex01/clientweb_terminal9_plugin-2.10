@@ -1,0 +1,45 @@
+{
+  "name": "@0hex01/clientweb",
+  "version": "2.10.0",
+  "description": "Chromium 156 browser workspace plugin for Terminal9: native GTK takeover window with embedded terminal, private contexts, tabs, downloads, and H.264/AAC media <https://terminal9.neocities.org/clientweb.html>",
+  "bin": {
+    "clientweb": "./clientweb",
+    "clientweb-app": "./clientweb-app"
+  },
+  "directories": {
+    "test": "tests"
+  },
+  "files": [
+    "clientweb",
+    "clientweb-app",
+    "clientweb-native.so",
+    "cef-browser-helper.bin",
+    "cef-socket-probe.bin",
+    "clientweb-2.10-terminal9.bash",
+    "url",
+    "close",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0hex01/clientweb_terminal9_plugin-2.7.git"
+  },
+  "keywords": [
+    "terminal9",
+    "browser",
+    "chromium",
+    "cef",
+    "terminal",
+    "plugin"
+  ],
+  "author": "0hex01 (Michael McClure)",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/0hex01/clientweb_terminal9_plugin-2.7/issues"
+  },
+  "homepage": "https://terminal9.neocities.org/clientweb.html"
+}

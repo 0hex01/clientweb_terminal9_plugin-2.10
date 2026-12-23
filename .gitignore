@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+clientweb-2.10-cef/
+clientweb-2.9.tar.gz
+clientweb-2.10.tar.gz
