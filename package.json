@@ -10,6 +10,7 @@
     "test": "tests"
   },
   "files": [
+    "clientweb-2.10-cef",
     "clientweb",
     "clientweb-app",
     "clientweb-native.so",
