@@ -215,6 +215,7 @@ struct ClientWeb {
     bool opt_https_only = false;
     bool opt_disable_webrtc = false;
     bool reader_mode_active = false;
+    bool page_fullscreen = false;   // page holds HTML5 fullscreen (video)
     std::string opt_user_agent;
     struct LiveDownload {
         CefRefPtr<CefDownloadItem> item;
@@ -386,6 +387,8 @@ public:
                          const CefString &url) override;
     void OnTitleChange(CefRefPtr<CefBrowser> browser,
                        const CefString &title) override;
+    void OnFullscreenModeChange(CefRefPtr<CefBrowser> browser,
+                                bool fullscreen) override;
     bool OnCursorChange(CefRefPtr<CefBrowser> browser,
                         CefCursorHandle cursor,
                         cef_cursor_type_t type,
@@ -749,6 +752,24 @@ static void toggle_window_fullscreen(ClientWebWindow *owner)
         (state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
     owner->fullscreen_restore_valid = true;
     gtk_window_fullscreen(GTK_WINDOW(owner->window));
+}
+
+// Explicitly set fullscreen state (toggle only when it differs), and hide
+// the header bar while fullscreen so video is truly edge-to-edge.
+static void set_window_fullscreen(ClientWebWindow *owner, bool fullscreen)
+{
+    if (!owner || !owner->window)
+        return;
+    GdkWindow *gdk_window = gtk_widget_get_window(owner->window);
+    const GdkWindowState state = gdk_window ?
+        gdk_window_get_state(gdk_window) :
+        static_cast<GdkWindowState>(0);
+    const bool is_fullscreen = (state & GDK_WINDOW_STATE_FULLSCREEN) != 0;
+    if (is_fullscreen != fullscreen) {
+        toggle_window_fullscreen(owner);
+    }
+    if (owner->header_bar)
+        gtk_widget_set_visible(owner->header_bar, !fullscreen);
 }
 
 static void on_maximize_clicked(GtkButton *, gpointer data)
@@ -2055,6 +2076,13 @@ static gboolean dispatch_cef_ui_event(gpointer data)
                 gtk_widget_hide(view->owner_->download_status);
         }
         break;
+    case 10: {
+        // HTML5 fullscreen (video player): mirror it on the GTK window.
+        ClientWeb *app = view->owner_;
+        app->page_fullscreen = event->code != 0;
+        set_window_fullscreen(app->owner, event->code != 0);
+        break;
+    }
     case 9:
         if (view->widget && gtk_widget_get_realized(view->widget)) {
             GdkWindow *window = gtk_widget_get_window(view->widget);
@@ -2220,6 +2248,12 @@ void ClientWebCefView::OnTitleChange(CefRefPtr<CefBrowser>,
                                      const CefString &title)
 {
     queue_cef_ui_event(this, 4, title.ToString());
+}
+
+void ClientWebCefView::OnFullscreenModeChange(CefRefPtr<CefBrowser>,
+                                              bool fullscreen)
+{
+    queue_cef_ui_event(this, 10, std::string(), fullscreen ? 1 : 0);
 }
 
 bool ClientWebCefView::OnCursorChange(
@@ -5619,6 +5653,23 @@ static bool window_level_key_press(ClientWebWindow *owner, GdkEventKey *event)
     ClientWeb *app = current_client_tab(owner);
     if (!app)
         return FALSE;
+    if (event->keyval == GDK_KEY_Escape) {
+        GdkWindow *gdk_window = gtk_widget_get_window(owner->window);
+        const GdkWindowState state = gdk_window ?
+            gdk_window_get_state(gdk_window) :
+            static_cast<GdkWindowState>(0);
+        if (state & GDK_WINDOW_STATE_FULLSCREEN) {
+            if (app->page_fullscreen) {
+                // Deliver Esc to the page; it exits fullscreen and
+                // OnFullscreenModeChange unfullscreens the window.
+                if (ClientWebCefView *view = command_cef_view(app))
+                    view->SendKey(event, true);
+            } else {
+                toggle_window_fullscreen(owner);
+            }
+            return TRUE;
+        }
+    }
     if (handle_browser_visibility_shortcut(app, event->keyval, event->state))
         return TRUE;
     if (handle_window_shortcut(app, event->keyval, event->state))
