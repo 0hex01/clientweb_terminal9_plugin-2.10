@@ -2437,6 +2437,43 @@ void ClientWebCefView::SendKey(GdkEventKey *event, bool pressed)
     case GDK_KEY_Control_R: key.windows_key_code = 17; break;
     case GDK_KEY_Alt_L:
     case GDK_KEY_Alt_R: key.windows_key_code = 18; break;
+    case GDK_KEY_Insert: key.windows_key_code = 45; break;
+    case GDK_KEY_space: key.windows_key_code = 32; break;
+    // Punctuation: GDK keyvals are NOT Windows VK codes — '.' (0x2e)
+    // would land on VK_DELETE, '(' on VK_DOWN, etc. Map every symbol
+    // to the physical US-layout VK, shifted variants included.
+    case GDK_KEY_exclam:        key.windows_key_code = '1'; break;
+    case GDK_KEY_at:            key.windows_key_code = '2'; break;
+    case GDK_KEY_numbersign:    key.windows_key_code = '3'; break;
+    case GDK_KEY_dollar:        key.windows_key_code = '4'; break;
+    case GDK_KEY_percent:       key.windows_key_code = '5'; break;
+    case GDK_KEY_asciicircum:   key.windows_key_code = '6'; break;
+    case GDK_KEY_ampersand:     key.windows_key_code = '7'; break;
+    case GDK_KEY_asterisk:      key.windows_key_code = '8'; break;
+    case GDK_KEY_parenleft:     key.windows_key_code = '9'; break;
+    case GDK_KEY_parenright:    key.windows_key_code = '0'; break;
+    case GDK_KEY_minus:
+    case GDK_KEY_underscore:    key.windows_key_code = 0xBD; break; // OEM_MINUS
+    case GDK_KEY_equal:
+    case GDK_KEY_plus:          key.windows_key_code = 0xBB; break; // OEM_PLUS
+    case GDK_KEY_bracketleft:
+    case GDK_KEY_braceleft:     key.windows_key_code = 0xDB; break; // OEM_4
+    case GDK_KEY_bracketright:
+    case GDK_KEY_braceright:    key.windows_key_code = 0xDD; break; // OEM_6
+    case GDK_KEY_backslash:
+    case GDK_KEY_bar:           key.windows_key_code = 0xDC; break; // OEM_5
+    case GDK_KEY_semicolon:
+    case GDK_KEY_colon:         key.windows_key_code = 0xBA; break; // OEM_1
+    case GDK_KEY_apostrophe:
+    case GDK_KEY_quotedbl:      key.windows_key_code = 0xDE; break; // OEM_7
+    case GDK_KEY_comma:
+    case GDK_KEY_less:          key.windows_key_code = 0xBC; break; // OEM_COMMA
+    case GDK_KEY_period:
+    case GDK_KEY_greater:       key.windows_key_code = 0xBE; break; // OEM_PERIOD
+    case GDK_KEY_slash:
+    case GDK_KEY_question:      key.windows_key_code = 0xBF; break; // OEM_2
+    case GDK_KEY_grave:
+    case GDK_KEY_asciitilde:    key.windows_key_code = 0xC0; break; // OEM_3
     default: {
         const guint keyval = gdk_keyval_to_upper(event->keyval);
         key.windows_key_code = keyval <= 0x7f
