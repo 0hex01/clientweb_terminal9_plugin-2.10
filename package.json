@@ -1,6 +1,6 @@
 {
   "name": "@0hex01/clientweb",
-  "version": "2.10.1",
+  "version": "2.10.2",
   "description": "Chromium 156 browser workspace plugin for Terminal9: native GTK takeover window with embedded terminal, private contexts, tabs, downloads, and H.264/AAC media <https://terminal9.neocities.org/clientweb.html>",
   "bin": {
     "clientweb": "./clientweb",
